@@ -28,8 +28,7 @@ Software diagnostics cannot conclusively identify every hardware fault, and Fixo
 
 ## Planned Core Features
 
-- **Quick Scan:** Fast checks targeting common hardware and software problems.
-- **Full Scan:** Broader diagnostics covering supported hardware and software subsystems.
+- **SCAN:** One comprehensive diagnostic scan that collects relevant supported information across CPU, RAM, Storage, GPU, Battery (where applicable), and Windows health to identify potential problems. Operations remain safe and read-only unless separately approved, technical measurements are shown only when they help explain a finding, and unsupported measurements display "Not supported on this device".
 - **Individual Component Diagnostics:** Dedicated checks for CPU, GPU, RAM, storage, battery, cooling, and other supported components.
 - **Analysis:** Structured review of collected evidence, possible causes, severity levels, and confidence estimates.
 - **Solutions & Fixes:** Guided troubleshooting steps, links to official resources, and post-fix verification prompts.

@@ -10,8 +10,9 @@ Fixora is a Windows PC diagnostics and troubleshooting platform that helps users
 
 ### React Frontend
 - Provides the website interface and dashboard.
-- Allows users to initiate Quick Scan, Full Scan, and individual component tests.
+- Allows users to initiate the unified **SCAN** (covering CPU, RAM, Storage, GPU, Battery where applicable, and Windows health) and individual component tests.
 - Displays diagnostic results, analysis, recommendations, and history.
+- Avoids exposing unnecessary technical measurements unless they help explain a finding, and displays "Not supported on this device" for unsupported measurements.
 
 ### Java + Spring Boot Backend
 - Handles application logic and API communication.
@@ -89,6 +90,7 @@ Fixora/
 All diagnostic and troubleshooting operations must follow these principles:
 
 - **Bounded and safe tests:** Diagnostic tests must stay within safe operating limits.
+- **Read-only by default:** Diagnostic operations remain safe and read-only unless separately approved.
 - **No user data loss:** Tests must not overwrite or destroy user data.
 - **Automatic stopping:** Tests must stop when defined safety limits are reached.
 - **Explicit user approval:** Any risky system modification requires explicit confirmation from the user before it is performed.
