@@ -1,0 +1,29 @@
+# Java / Maven build output
+target/
+
+# Node.js dependencies
+node_modules/
+
+# Frontend build output
+dist/
+build/
+
+# Local environment files containing secrets
+.env
+.env.*
+!.env.example
+!.env.template
+!.env.sample
+!.env.*.example
+
+# Log files
+*.log
+
+# Operating-system clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
