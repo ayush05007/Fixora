@@ -1,0 +1,67 @@
+package com.fixora.backend.controller;
+
+import com.fixora.backend.dto.ApiErrorResponse;
+import com.fixora.backend.dto.DiagnosticUnavailableResponse;
+import com.fixora.backend.dto.ScanRequest;
+import com.fixora.backend.service.DiagnosticService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+
+@RestController
+@RequestMapping("/api/diagnostics")
+public class DiagnosticController {
+
+    private final DiagnosticService diagnosticService;
+
+    public DiagnosticController(DiagnosticService diagnosticService) {
+        this.diagnosticService = diagnosticService;
+    }
+
+    @PostMapping("/scan")
+    public ResponseEntity<DiagnosticUnavailableResponse> initiateScan(@RequestBody ScanRequest request) {
+        DiagnosticUnavailableResponse response = diagnosticService.requestScan(request);
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(response);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableRequest(HttpMessageNotReadableException ex) {
+        String message = extractValidationMessage(ex);
+        ApiErrorResponse error = new ApiErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                message,
+                Instant.now()
+        );
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidRequest(IllegalArgumentException ex) {
+        ApiErrorResponse error = new ApiErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                Instant.now()
+        );
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    private String extractValidationMessage(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof IllegalArgumentException && current.getMessage() != null) {
+                return current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return "Invalid scan request payload";
+    }
+}
