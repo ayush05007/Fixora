@@ -31,6 +31,19 @@ public class DiagnosticController {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(response);
     }
 
+    @ExceptionHandler(DiagnosticService.AgentDisconnectedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAgentDisconnected(
+            DiagnosticService.AgentDisconnectedException ex
+    ) {
+        ApiErrorResponse error = new ApiErrorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+                DiagnosticService.AGENT_DISCONNECTED_MESSAGE,
+                Instant.now()
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> handleUnreadableRequest(HttpMessageNotReadableException ex) {
         String message = extractValidationMessage(ex);

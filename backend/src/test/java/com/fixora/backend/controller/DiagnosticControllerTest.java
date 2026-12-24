@@ -1,6 +1,9 @@
 package com.fixora.backend.controller;
 
+import com.fixora.backend.service.ActiveScanTracker;
+import com.fixora.backend.service.AgentConnectionService;
 import com.fixora.backend.service.DiagnosticService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -14,14 +17,44 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DiagnosticController.class)
-@Import(DiagnosticService.class)
+@Import({DiagnosticService.class, AgentConnectionService.class, ActiveScanTracker.class})
 class DiagnosticControllerTest {
+
+    private static final String TEST_SESSION_ID = "test-session";
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private AgentConnectionService agentConnectionService;
+
+    @AfterEach
+    void tearDown() {
+        agentConnectionService.markDisconnected(TEST_SESSION_ID);
+    }
+
+    @Test
+    void scanRequestReturnsServiceUnavailableWhenAgentIsDisconnected() throws Exception {
+        String body = """
+                {
+                  "components": ["CPU", "RAM", "STORAGE", "GPU", "BATTERY", "WINDOWS_HEALTH"]
+                }
+                """;
+
+        mockMvc.perform(post("/api/diagnostics/scan")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.error").value("Service Unavailable"))
+                .andExpect(jsonPath("$.message").value(DiagnosticService.AGENT_DISCONNECTED_MESSAGE));
+    }
+
     @Test
     void comprehensiveScanRequestReturnsNotImplementedWithAllSixComponents() throws Exception {
+        agentConnectionService.markConnected(TEST_SESSION_ID);
+
         String body = """
                 {
                   "components": ["CPU", "RAM", "STORAGE", "GPU", "BATTERY", "WINDOWS_HEALTH"]
@@ -44,6 +77,8 @@ class DiagnosticControllerTest {
 
     @Test
     void individualComponentScanRequestReturnsNotImplementedWithRequestedComponent() throws Exception {
+        agentConnectionService.markConnected(TEST_SESSION_ID);
+
         String body = """
                 {
                   "components": ["GPU"]
