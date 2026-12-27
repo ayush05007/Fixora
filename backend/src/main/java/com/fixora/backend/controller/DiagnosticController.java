@@ -1,8 +1,8 @@
 package com.fixora.backend.controller;
 
 import com.fixora.backend.dto.ApiErrorResponse;
-import com.fixora.backend.dto.DiagnosticUnavailableResponse;
 import com.fixora.backend.dto.ScanRequest;
+import com.fixora.backend.dto.ScanResponse;
 import com.fixora.backend.service.DiagnosticService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,9 +26,9 @@ public class DiagnosticController {
     }
 
     @PostMapping("/scan")
-    public ResponseEntity<DiagnosticUnavailableResponse> initiateScan(@RequestBody ScanRequest request) {
-        DiagnosticUnavailableResponse response = diagnosticService.requestScan(request);
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(response);
+    public ResponseEntity<ScanResponse> initiateScan(@RequestBody ScanRequest request) {
+        ScanResponse response = diagnosticService.requestScan(request);
+        return ResponseEntity.accepted().body(response);
     }
 
     @ExceptionHandler(DiagnosticService.AgentDisconnectedException.class)
@@ -42,6 +42,19 @@ public class DiagnosticController {
                 Instant.now()
         );
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
+    @ExceptionHandler(DiagnosticService.ScanAlreadyRunningException.class)
+    public ResponseEntity<ApiErrorResponse> handleScanAlreadyRunning(
+            DiagnosticService.ScanAlreadyRunningException ex
+    ) {
+        ApiErrorResponse error = new ApiErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                Instant.now()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

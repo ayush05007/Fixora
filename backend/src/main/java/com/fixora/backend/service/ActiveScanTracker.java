@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 @Service
 public class ActiveScanTracker {
@@ -23,9 +25,34 @@ public class ActiveScanTracker {
         return Optional.ofNullable(currentScan);
     }
 
+    public synchronized boolean hasActiveScan() {
+        if (currentScan == null) {
+            return false;
+        }
+        ScanStatus state = currentScan.status().state();
+        return state == ScanStatus.PENDING || state == ScanStatus.RUNNING;
+    }
+
     public synchronized void setActiveScan(ScanResponse scan) {
         Objects.requireNonNull(scan, "scan must not be null");
         this.currentScan = scan;
+    }
+
+    public synchronized Optional<ScanResponse> updateIfActive(
+            UUID expectedScanId,
+            UnaryOperator<ScanResponse> updater
+    ) {
+        Objects.requireNonNull(expectedScanId, "expectedScanId must not be null");
+        Objects.requireNonNull(updater, "updater must not be null");
+
+        if (!hasActiveScan() || !expectedScanId.equals(currentScan.scanId())) {
+            return Optional.empty();
+        }
+        ScanResponse updated = updater.apply(currentScan);
+        if (updated != null) {
+            this.currentScan = updated;
+        }
+        return Optional.ofNullable(updated);
     }
 
     public synchronized void clear() {

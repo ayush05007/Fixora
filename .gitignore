@@ -27,3 +27,8 @@ Desktop.ini
 # Temporary files
 *.tmp
 *.temp
+ 
+# Local Fixora pairing credentials
+pairing.token
+*.pem
+*.key
