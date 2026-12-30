@@ -251,6 +251,25 @@ class AgentWebSocketIntegrationTest {
         assertEquals(100, finalScan.progress().getPercentComplete());
     }
 
+    @Test
+    void backendAndAgentComputeIdenticalHmacProofForKnownVector() throws Exception {
+        PairingToken fixedToken = new PairingToken("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        String nonce = "fixed-nonce-value";
+        String challengeId = "11111111-1111-1111-1111-111111111111";
+
+        String backendProof = AgentWebSocketHandler.computeChallengeProof(fixedToken, nonce, challengeId);
+
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(
+                fixedToken.value().getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"
+        ));
+        String expectedProof = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                mac.doFinal((nonce + ":" + challengeId).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+        );
+
+        assertEquals(expectedProof, backendProof);
+    }
+
     private TestAgentClient connectAuthenticatedAgent() throws Exception {
         TestAgentClient agent = new TestAgentClient();
         client.execute(agent, new WebSocketHttpHeaders(), wsUri()).get(3, TimeUnit.SECONDS);

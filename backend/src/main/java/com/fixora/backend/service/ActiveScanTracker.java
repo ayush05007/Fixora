@@ -25,6 +25,14 @@ public class ActiveScanTracker {
         return Optional.ofNullable(currentScan);
     }
 
+    public synchronized Optional<ScanResponse> getScanById(UUID scanId) {
+        Objects.requireNonNull(scanId, "scanId must not be null");
+        if (currentScan == null || !scanId.equals(currentScan.scanId())) {
+            return Optional.empty();
+        }
+        return Optional.of(currentScan);
+    }
+
     public synchronized boolean hasActiveScan() {
         if (currentScan == null) {
             return false;

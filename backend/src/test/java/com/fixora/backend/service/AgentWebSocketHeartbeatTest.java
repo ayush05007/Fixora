@@ -49,6 +49,7 @@ class AgentWebSocketHeartbeatTest {
                 new LocalFilePairingTokenStore(tempDir.resolve("pairing.token")),
                 connectionService
         );
+        PairingToken preloadedToken = tokenService.getOrCreateToken();
         AgentWebSocketProperties properties = new AgentWebSocketProperties(500, 60, 150, List.of());
         AgentWebSocketHandler handler = new AgentWebSocketHandler(
                 connectionService, tokenService, new AgentMessageCodec(), properties
@@ -71,7 +72,7 @@ class AgentWebSocketHeartbeatTest {
             handler.afterConnectionEstablished(session);
             JsonNode challenge = jsonMapper.readTree(sent.get(0));
             String proof = AgentWebSocketHandler.computeChallengeProof(
-                    tokenService.getOrCreateToken(),
+                    preloadedToken,
                     challenge.get("nonce").asString(),
                     challenge.get("challengeId").asString()
             );
@@ -120,6 +121,7 @@ class AgentWebSocketHeartbeatTest {
                 new LocalFilePairingTokenStore(tempDir.resolve("pairing2.token")),
                 connectionService
         );
+        PairingToken preloadedToken = tokenService.getOrCreateToken();
         AgentWebSocketProperties properties = new AgentWebSocketProperties(500, 60, 220, List.of());
         AgentWebSocketHandler handler = new AgentWebSocketHandler(
                 connectionService, tokenService, new AgentMessageCodec(), properties
@@ -141,7 +143,7 @@ class AgentWebSocketHeartbeatTest {
             handler.afterConnectionEstablished(activeSession);
             JsonNode challenge = jsonMapper.readTree(sent.get(0));
             String proof = AgentWebSocketHandler.computeChallengeProof(
-                    tokenService.getOrCreateToken(),
+                    preloadedToken,
                     challenge.get("nonce").asString(),
                     challenge.get("challengeId").asString()
             );
