@@ -218,6 +218,19 @@ public class AgentMessageDispatcher {
                 );
             }
             case ComponentCompletedPayload completed -> {
+                if (completed.component() == DiagnosticComponent.CPU) {
+                    CpuCharacteristicsValidator.validate(completed.characteristics());
+                } else if (completed.component() == DiagnosticComponent.RAM) {
+                    RamCharacteristicsValidator.validate(completed.characteristics());
+                } else if (completed.component() == DiagnosticComponent.GPU) {
+                    GpuCharacteristicsValidator.validate(completed.characteristics());
+                } else if (completed.component() == DiagnosticComponent.STORAGE) {
+                    StorageCharacteristicsValidator.validate(completed.characteristics());
+                } else if (completed.component() == DiagnosticComponent.BATTERY) {
+                    BatteryCharacteristicsValidator.validate(completed.characteristics());
+                } else if (completed.component() == DiagnosticComponent.WINDOWS_HEALTH) {
+                    WindowsHealthCharacteristicsValidator.validate(completed.characteristics());
+                }
                 Instant completedAt = clampCompletedAt(existing.startedAt(), completed.completedAt());
                 yield new ComponentDiagnosticResult(
                         existing.component(),

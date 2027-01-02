@@ -4,15 +4,30 @@ import com.fixora.agent.auth.AgentPairingToken;
 import com.fixora.agent.auth.AgentPairingTokenReader;
 import com.fixora.agent.client.AgentWebSocketClient;
 import com.fixora.agent.config.AgentConfig;
+import com.fixora.agent.diagnostics.BatteryScanRunner;
+import com.fixora.agent.diagnostics.CpuScanRunner;
+import com.fixora.agent.diagnostics.GpuScanRunner;
+import com.fixora.agent.diagnostics.OshiBatteryDiagnosticCollector;
+import com.fixora.agent.diagnostics.OshiCpuDiagnosticCollector;
+import com.fixora.agent.diagnostics.OshiGpuDiagnosticCollector;
+import com.fixora.agent.diagnostics.OshiRamDiagnosticCollector;
+import com.fixora.agent.diagnostics.OshiStorageDiagnosticCollector;
+import com.fixora.agent.diagnostics.OshiWindowsHealthDiagnosticCollector;
+import com.fixora.agent.diagnostics.ParallelScanOrchestrator;
+import com.fixora.agent.diagnostics.RamScanRunner;
+import com.fixora.agent.diagnostics.StorageScanRunner;
+import com.fixora.agent.diagnostics.WindowsHealthScanRunner;
+import com.fixora.agent.protocol.AgentProtocolEncoder;
+import com.fixora.agent.protocol.DiagnosticComponent;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Entry point for the standalone Fixora Windows Diagnostic Agent.
- * Connects to the local Spring Boot backend, authenticates, and waits for commands
- * without implementing automatic reconnection.
  */
 public final class FixoraWindowsAgentApplication {
 
@@ -22,17 +37,99 @@ public final class FixoraWindowsAgentApplication {
     public static void main(String[] args) throws Exception {
         AgentConfig config = parseConfig(args);
         AgentPairingToken token = AgentPairingTokenReader.read(config.pairingTokenPath());
+        OshiCpuDiagnosticCollector cpuCollector = new OshiCpuDiagnosticCollector();
+        OshiRamDiagnosticCollector ramCollector = new OshiRamDiagnosticCollector();
+        OshiGpuDiagnosticCollector gpuCollector = new OshiGpuDiagnosticCollector();
+        OshiStorageDiagnosticCollector storageCollector = new OshiStorageDiagnosticCollector();
+        OshiBatteryDiagnosticCollector batteryCollector = new OshiBatteryDiagnosticCollector();
+        OshiWindowsHealthDiagnosticCollector windowsHealthCollector = new OshiWindowsHealthDiagnosticCollector();
+        AgentProtocolEncoder encoder = new AgentProtocolEncoder();
 
         CountDownLatch shutdownLatch = new CountDownLatch(1);
+        AtomicReference<AgentWebSocketClient> clientRef = new AtomicReference<>();
 
-        try (AgentWebSocketClient client = new AgentWebSocketClient(
-                config,
-                token,
-                command -> System.out.println("Received START_SCAN for scanId=" + command.scanId()
-                        + " categories=" + command.components().size()
-                        + " (hardware diagnostics not implemented yet)")
-        )) {
+        CpuScanRunner cpuScanRunner = new CpuScanRunner(
+                cpuCollector,
+                encoder,
+                json -> {
+                    AgentWebSocketClient active = clientRef.get();
+                    if (active != null) {
+                        active.sendDiagnosticMessage(json);
+                    }
+                }
+        );
+
+        RamScanRunner ramScanRunner = new RamScanRunner(
+                ramCollector,
+                encoder,
+                json -> {
+                    AgentWebSocketClient active = clientRef.get();
+                    if (active != null) {
+                        active.sendDiagnosticMessage(json);
+                    }
+                }
+        );
+
+        GpuScanRunner gpuScanRunner = new GpuScanRunner(
+                gpuCollector,
+                encoder,
+                json -> {
+                    AgentWebSocketClient active = clientRef.get();
+                    if (active != null) {
+                        active.sendDiagnosticMessage(json);
+                    }
+                }
+        );
+
+        StorageScanRunner storageScanRunner = new StorageScanRunner(
+                storageCollector,
+                encoder,
+                json -> {
+                    AgentWebSocketClient active = clientRef.get();
+                    if (active != null) {
+                        active.sendDiagnosticMessage(json);
+                    }
+                }
+        );
+
+        BatteryScanRunner batteryScanRunner = new BatteryScanRunner(
+                batteryCollector,
+                encoder,
+                json -> {
+                    AgentWebSocketClient active = clientRef.get();
+                    if (active != null) {
+                        active.sendDiagnosticMessage(json);
+                    }
+                }
+        );
+
+        WindowsHealthScanRunner windowsHealthScanRunner = new WindowsHealthScanRunner(
+                windowsHealthCollector,
+                encoder,
+                json -> {
+                    AgentWebSocketClient active = clientRef.get();
+                    if (active != null) {
+                        active.sendDiagnosticMessage(json);
+                    }
+                }
+        );
+
+        try (ParallelScanOrchestrator orchestrator = new ParallelScanOrchestrator(Map.of(
+                DiagnosticComponent.CPU, cpuScanRunner::handleStartScan,
+                DiagnosticComponent.RAM, ramScanRunner::handleStartScan,
+                DiagnosticComponent.GPU, gpuScanRunner::handleStartScan,
+                DiagnosticComponent.STORAGE, storageScanRunner::handleStartScan,
+                DiagnosticComponent.BATTERY, batteryScanRunner::handleStartScan,
+                DiagnosticComponent.WINDOWS_HEALTH, windowsHealthScanRunner::handleStartScan
+        ));
+             AgentWebSocketClient client = new AgentWebSocketClient(
+                     config,
+                     token,
+                     orchestrator
+             )) {
+            clientRef.set(client);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                orchestrator.close();
                 client.disconnect();
                 shutdownLatch.countDown();
             }, "fixora-agent-shutdown"));

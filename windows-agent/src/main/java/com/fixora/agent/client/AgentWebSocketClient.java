@@ -115,6 +115,19 @@ public class AgentWebSocketClient implements AutoCloseable {
         return future;
     }
 
+    public synchronized CompletableFuture<Void> sendDiagnosticMessage(String rawJson) {
+        Objects.requireNonNull(rawJson, "rawJson must not be null");
+        if (rawJson.getBytes(StandardCharsets.UTF_8).length > protocolParser.getMaxMessageBytes()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Message exceeds size limit"));
+        }
+        ConnectionContext context = this.activeConnection;
+        if (state != AgentLifecycleState.CONNECTED || context == null
+                || context.authPhase != AuthPhase.AUTHENTICATED || context.transport == null) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Agent is not connected and authenticated"));
+        }
+        return context.transport.sendText(rawJson);
+    }
+
     public synchronized void disconnect() {
         if (state == AgentLifecycleState.DISCONNECTED || state == AgentLifecycleState.CLOSING) {
             return;
@@ -489,11 +502,25 @@ public class AgentWebSocketClient implements AutoCloseable {
         }
     }
 
-    private record JdkWebSocketTransport(WebSocket webSocket) implements Transport {
+    private static final class JdkWebSocketTransport implements Transport {
+
+        private final WebSocket webSocket;
+        private final Object sendLock = new Object();
+        private CompletableFuture<Void> pendingTextSend = CompletableFuture.completedFuture(null);
+
+        private JdkWebSocketTransport(WebSocket webSocket) {
+            this.webSocket = webSocket;
+        }
 
         @Override
         public CompletableFuture<Void> sendText(String text) {
-            return webSocket.sendText(text, true).thenApply(ws -> null);
+            synchronized (sendLock) {
+                CompletableFuture<Void> next = pendingTextSend
+                        .handle((ignored, error) -> null)
+                        .thenCompose(ignored -> webSocket.sendText(text, true).thenApply(ws -> (Void) null));
+                pendingTextSend = next;
+                return next;
+            }
         }
 
         @Override
